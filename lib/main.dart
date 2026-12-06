@@ -21,7 +21,7 @@ class SudokuApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Sudoku',
       theme: ThemeData(
-        fontFamily: 'Inter',
+        fontFamily: 'Roboto',
         fontFamilyFallback: const ['SudokuKorean'],
         useMaterial3: true,
         scaffoldBackgroundColor:

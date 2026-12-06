@@ -91,9 +91,9 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
   fonts:
-    - family: Inter
+    - family: Roboto
       fonts:
-        - asset: assets/fonts/Inter.ttf
+        - asset: assets/fonts/Roboto.ttf
     - family: SudokuKorean
       fonts:
         - asset: assets/fonts/NotoSansKR-Regular.otf

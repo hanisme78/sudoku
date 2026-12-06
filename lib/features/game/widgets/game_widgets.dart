@@ -1,9 +1,88 @@
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform, debugPrint;
+import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:material_ui/material_ui.dart';
 import '../game_controller.dart';
 import 'hint_panel.dart';
 import 'sudoku_grid_painter.dart';
 import '../sudoku_difficulty.dart';
 const blue = Color(0xFF3978E8);
+
+bool _useDirectTouch(BuildContext context) => kIsWeb &&
+    defaultTargetPlatform == TargetPlatform.iOS &&
+    MediaQuery.of(context).orientation == Orientation.landscape &&
+    MediaQuery.of(context).size.width >= 800;
+
+// Opt-in diagnostics, including release builds with --dart-define.
+const _touchTrace = bool.fromEnvironment('SUDOKU_TOUCH_TRACE');
+
+class _DirectTap extends StatefulWidget {
+  final VoidCallback? onTap;
+  final String label;
+  final Widget child;
+  const _DirectTap({required this.onTap, required this.label, required this.child});
+  @override
+  State<_DirectTap> createState() => _DirectTapState();
+}
+
+class _DirectTapState extends State<_DirectTap> {
+  int? _pointer;
+  Offset? _origin;
+  bool _moved = false;
+  void _trace(String event, int pointer) {
+    if (_touchTrace) debugPrint('Sudoku touch ${widget.label}: $event #$pointer');
+  }
+  void _reset() { _pointer = null; _origin = null; _moved = false; }
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    enabled: widget.onTap != null,
+    onTap: widget.onTap,
+    child: Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (event) {
+        _trace('down', event.pointer);
+        if (_pointer != null) { _moved = true; return; }
+        if (widget.onTap == null || event.buttons != kPrimaryButton) return;
+        _pointer = event.pointer;
+        _origin = event.position;
+        _moved = false;
+      },
+      onPointerMove: (event) {
+        if (_pointer == event.pointer &&
+            (event.position - _origin!).distance > 12) _moved = true;
+      },
+      onPointerCancel: (event) {
+        _trace('cancel', event.pointer);
+        if (_pointer == event.pointer) _reset();
+      },
+      onPointerUp: (event) {
+        _trace('up', event.pointer);
+        if (_pointer != event.pointer) return;
+        final size = context.size;
+        final inside = size != null && (Offset.zero & size).contains(event.localPosition);
+        final accept = !_moved && inside &&
+            (event.position - _origin!).distance <= 12;
+        _reset();
+        if (accept && widget.onTap != null) {
+          _trace('accepted', event.pointer);
+          widget.onTap!();
+        }
+      },
+      child: widget.child,
+    ),
+  );
+}
+
+Widget _cellTap(BuildContext context, String label, VoidCallback tap, Widget child) =>
+    _useDirectTouch(context)
+        ? _DirectTap(label: label, onTap: tap, child: child)
+        : GestureDetector(onTap: tap, child: child);
+
+Widget _numberTap(BuildContext context, String label, VoidCallback? tap, Widget child) =>
+    _useDirectTouch(context)
+        ? _DirectTap(label: label, onTap: tap, child: child)
+        : InkWell(borderRadius: BorderRadius.circular(12), onTap: tap, child: child);
+
 class GameStatus extends StatelessWidget {
   final GameController game;
   const GameStatus({super.key, required this.game});
@@ -38,7 +117,6 @@ class SudokuBoard extends StatelessWidget {
       return CustomPaint(
         foregroundPainter: SudokuGridPainter(MediaQuery.of(context).devicePixelRatio),
         child: GridView.builder(
-          primary: false,
           padding: EdgeInsets.zero,
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 9),
@@ -50,10 +128,7 @@ class SudokuBoard extends StatelessWidget {
             final selected = r == sr && c == sc;
             final same = sr != null && sc != null && v != 0 && v == game.board[sr][sc];
             final related = sr != null && sc != null && (r == sr || c == sc || (r ~/ 3 == sr ~/ 3 && c ~/ 3 == sc ~/ 3));
-            return GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => game.selectCell(r, c),
-              child: ColoredBox(
+            return _cellTap(context, 'cell $r,$c', () => game.selectCell(r, c), ColoredBox(
                 color: game.conflicts(r,c) ? const Color(0xFFFFDCE5) : selected ? const Color(0xFFA9CBF5) : same ? const Color(0xFFCEDFF6) : related ? const Color(0xFFEAF0F8) : Colors.white,
                 child: v != 0 ? Center(child: Text('$v', style: TextStyle(
                   fontSize: cell * .58,
@@ -189,7 +264,6 @@ class NumberPad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GridView.count(
-    primary: false,
     crossAxisCount: wide ? 3 : 9,
     shrinkWrap: true,
     physics: const NeverScrollableScrollPhysics(),
@@ -204,10 +278,7 @@ class NumberPad extends StatelessWidget {
       return Material(
         color: wide ? const Color(0xFFEDF3FB) : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: enabled ? () => game.enterNumber(n) : null,
-          child: LayoutBuilder(builder: (context, constraints) {
+        child: _numberTap(context, 'number $n', enabled ? () => game.enterNumber(n) : null, LayoutBuilder(builder: (context, constraints) {
             final size = wide
                 ? (constraints.maxWidth * .32).clamp(24.0, 48.0).toDouble()
                 : 28.0;

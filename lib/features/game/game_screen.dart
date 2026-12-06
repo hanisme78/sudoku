@@ -1,15 +1,93 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'game_controller.dart';
+import 'sudoku_difficulty.dart';
 import 'layouts/mobile_game_layout.dart';
 import 'layouts/tablet_game_layout.dart';
 import 'widgets/new_game_dialog.dart';
 import 'widgets/pause_dialog.dart';
 final gameControllerProvider = ChangeNotifierProvider<GameController>((ref) => GameController()..load());
-class GameScreen extends ConsumerWidget {
+class GameScreen extends ConsumerStatefulWidget {
   const GameScreen({super.key});
-  @override Widget build(BuildContext context, WidgetRef ref) {
+  @override
+  ConsumerState<GameScreen> createState() => _GameScreenState();
+}
+
+class _GameScreenState extends ConsumerState<GameScreen> {
+  bool _completionScheduled = false;
+
+  Future<void> _showCompletion(GameController game) async {
+    if (!mounted || !game.isCompleted) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    final navigator = Navigator.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => PopScope(
+        canPop: false,
+        child: Dialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(28),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: const BoxDecoration(color: Color(0xFFEAF2FF), shape: BoxShape.circle),
+                  child: const Icon(Icons.emoji_events_rounded, size: 44, color: Color(0xFF3978E8)),
+                ),
+                const SizedBox(height: 20),
+                const Text('축하합니다!', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Color(0xFF172B49))),
+                const SizedBox(height: 8),
+                const Text('스도쿠를 완성하셨습니다.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B), fontSize: 16)),
+                const SizedBox(height: 24),
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(16)),
+                  child: Column(children: [
+                    _resultRow('난이도', game.difficulty.title),
+                    const SizedBox(height: 12),
+                    _resultRow('소요 시간', game.elapsed),
+                    const SizedBox(height: 12),
+                    _resultRow('실수', '${game.mistakes}회'),
+                    const SizedBox(height: 12),
+                    _resultRow('힌트', '${game.hintsUsed}회'),
+                  ]),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(width: double.infinity, child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF3978E8), minimumSize: const Size(0, 50)),
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  child: const Text('홈으로 돌아가기'),
+                )),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (mounted && confirmed == true && route.isCurrent) navigator.pop();
+  }
+
+  Widget _resultRow(String label, String value) => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [Text(label, style: const TextStyle(color: Color(0xFF64748B))), Text(value, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF172B49)))],
+  );
+
+  @override
+  Widget build(BuildContext context) {
     final game = ref.watch(gameControllerProvider);
+    if (game.isCompleted && !_completionScheduled) {
+      _completionScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showCompletion(game);
+      });
+    } else if (!game.isCompleted) {
+      _completionScheduled = false;
+    }
     return Scaffold(backgroundColor: Colors.white, appBar: AppBar(elevation: 0, scrolledUnderElevation: 0, surfaceTintColor: Colors.transparent, backgroundColor: Colors.white, centerTitle: true, title: const Text('Sudoku'), actions: [
       IconButton(
         tooltip: '일시정지',
@@ -23,7 +101,7 @@ class GameScreen extends ConsumerWidget {
         child: Center(child: SizedBox(width: 1, height: 24,
           child: ColoredBox(color: Color(0xFFCBD5E1)))),
       ),
-      IconButton(tooltip: '새로고침', icon: const Icon(Icons.refresh), onPressed: !game.isReady || game.isPaused ? null : () async {
+      IconButton(tooltip: '새로고침', icon: const Icon(Icons.refresh), onPressed: !game.isReady || game.isPaused || game.isCompleted ? null : () async {
       final ok = await confirmNewGame(context, game.difficulty);
       if (context.mounted && ok == true) game.startNewGame();
     })]), body: SafeArea(child: !game.isReady ? const Center(child: CircularProgressIndicator()) : LayoutBuilder(builder: (context, size) => size.maxWidth >= 800 && size.maxWidth > size.maxHeight ? TabletGameLayout(game: game) : MobileGameLayout(game: game))));
