@@ -16,6 +16,9 @@ class GameController extends ChangeNotifier {
   bool noteMode = false;
   int mistakes = 0, hintsUsed = 0;
   final _clock = Stopwatch();
+  final _timeChanges = ValueNotifier<int>(0);
+  ValueListenable<int> get timeChanges => _timeChanges;
+  void _tick(Timer timer) { persist(); _timeChanges.value = seconds; }
   int _offset = 0;
   bool _isPaused = false;
   bool get isPaused => _isPaused;
@@ -24,7 +27,6 @@ class GameController extends ChangeNotifier {
     if (!isReady || isCompleted || _isPaused) return;
     _isPaused = true;
     pause();
-    notifyListeners();
   }
 
   void resumeGame() {
@@ -62,8 +64,8 @@ class GameController extends ChangeNotifier {
     final value = isCompleted ? null : jsonEncode({'difficulty':difficulty.name,'puzzle':puzzle!.puzzle,'solution':puzzle!.solution,'board':board,'notes':notes.map((r)=>r.map((v)=>v.toList()).toList()).toList(),'mistakes':mistakes,'hints':hintsUsed,'seconds':seconds,'row':selectedRow,'col':selectedCol,'noteMode':noteMode});
     _writes = _writes.then((_) async { if (value == null) { await _prefs!.remove('sudoku.active.v1'); } else { await _prefs!.setString('sudoku.active.v1', value); } }).catchError((Object e) { debugPrint('Sudoku save failed: $e'); });
   }
-  void resume() { if (!hasSavedGame || _isPaused) return; _clock.start(); _timer?.cancel(); _timer = Timer.periodic(const Duration(seconds:1), (_) { persist(); notifyListeners(); }); }
-  void pause() { _clock.stop(); _timer?.cancel(); persist(); }
+  void resume() { if (!hasSavedGame || _isPaused) return; _clock.start(); _timer?.cancel(); _timer = Timer.periodic(const Duration(seconds:1), _tick); }
+  void pause() { _clock.stop(); _timer?.cancel(); persist(); _timeChanges.value = seconds; notifyListeners(); }
   bool isWrong(int r,int c) => board[r][c] != 0 && board[r][c] != puzzle!.solution[r][c];
   int? _wrongRow, _wrongCol;
   void _clearConflict() { _wrongRow = _wrongCol = null; }
@@ -79,9 +81,26 @@ class GameController extends ChangeNotifier {
   final _history = <({List<List<int>> board, List<List<Set<int>>> notes})>[];
   bool get isReady => puzzle != null;
   bool get canUndo => _history.isNotEmpty && !isCompleted;
-  bool get isCompleted => puzzle != null && List.generate(9, (r) => List.generate(9, (c) => board[r][c] == puzzle!.solution[r][c]).every((v) => v)).every((v) => v);
+  bool get isCompleted {
+    final solution = puzzle?.solution;
+    if (solution == null) return false;
+    for (var r = 0; r < 9; r++) {
+      for (var c = 0; c < 9; c++) {
+        if (board[r][c] != solution[r][c]) return false;
+      }
+    }
+    return true;
+  }
   String get elapsed { final s = seconds; return '${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}'; }
-  int remaining(int n) => 9 - List.generate(81, (i) => i).where((i) => board[i~/9][i%9] == n && !isWrong(i~/9,i%9)).length;
+  int remaining(int n) {
+    var count = 9;
+    for (var r = 0; r < 9; r++) {
+      for (var c = 0; c < 9; c++) {
+        if (board[r][c] == n && !isWrong(r, c)) count--;
+      }
+    }
+    return count;
+  }
   void startNewGame({SudokuDifficulty? newDifficulty}) {
     if (_isPaused) return;
     difficulty = newDifficulty ?? difficulty;
@@ -92,7 +111,8 @@ class GameController extends ChangeNotifier {
     _clearConflict();
     noteMode = false; mistakes = hintsUsed = 0; _history.clear();
     _offset = 0; _clock..reset()..start();
-    _timer?.cancel(); _timer = Timer.periodic(const Duration(seconds: 1), (_) { persist(); notifyListeners(); });
+    _timeChanges.value = seconds;
+    _timer?.cancel(); _timer = Timer.periodic(const Duration(seconds: 1), _tick);
     persist(); notifyListeners();
   }
   void selectCell(int r, int c) { if (_isPaused) return; selectedRow = r; selectedCol = c; persist(); notifyListeners(); }
@@ -143,5 +163,5 @@ class GameController extends ChangeNotifier {
     persist(); notifyListeners();
   }
   void changeDifficulty(SudokuDifficulty value) => startNewGame(newDifficulty: value);
-  @override void dispose() { _timer?.cancel(); _clock.stop(); super.dispose(); }
+  @override void dispose() { _timer?.cancel(); _clock.stop(); _timeChanges.dispose(); super.dispose(); }
 }

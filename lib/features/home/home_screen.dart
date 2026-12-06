@@ -15,7 +15,11 @@ class HomeScreen extends ConsumerWidget {
     final game = ref.watch(gameControllerProvider);
     Future<void> open() async {
       game.resume();
-      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GameScreen()));
+      await Navigator.of(context).push(PageRouteBuilder<void>(
+        pageBuilder: (_, __, ___) => const GameScreen(),
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+      ));
       game.pause();
     }
     Future<void> start(SudokuDifficulty difficulty) async {
@@ -42,7 +46,7 @@ class HomeScreen extends ConsumerWidget {
           Material(color: const Color(0xFFEAF2FF), borderRadius: BorderRadius.circular(20), child: InkWell(borderRadius: BorderRadius.circular(20), onTap: open, child: Padding(padding: const EdgeInsets.all(20), child: Row(children: [
             const CircleAvatar(backgroundColor: _blue, foregroundColor: Colors.white, child: Icon(Icons.play_arrow_rounded)),
             const SizedBox(width: 14),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('계속하기', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: _ink)), const SizedBox(height: 4), Text('${game.difficulty.title} · ${game.elapsed}', style: const TextStyle(color: _muted))])),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('계속하기', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: _ink)), const SizedBox(height: 4), ValueListenableBuilder<int>(valueListenable: game.timeChanges, builder: (context, value, child) => Text('${game.difficulty.title} · ${game.elapsed}', style: const TextStyle(color: _muted)))])),
             const Icon(Icons.chevron_right_rounded, color: _blue),
           ])))),
           const SizedBox(height: 28),

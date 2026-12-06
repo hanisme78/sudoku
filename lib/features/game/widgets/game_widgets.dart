@@ -10,12 +10,19 @@ class GameStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      for (final item in [('난이도', game.difficulty.title), ('실수', '${game.mistakes}'), ('힌트', '${game.hintsUsed}'), ('시간', game.elapsed)])
+      for (final item in [('난이도', game.difficulty.title), ('실수', '${game.mistakes}'), ('힌트', '${game.hintsUsed}')])
         Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(item.$1, style: const TextStyle(color: Colors.blueGrey)),
           Text(item.$2, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         ])),
-
+      Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('시간', style: TextStyle(color: Colors.blueGrey)),
+        ValueListenableBuilder<int>(
+          valueListenable: game.timeChanges,
+          builder: (context, value, child) => Text(game.elapsed,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+        ),
+      ])),
     ],
   );
 }
