@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform, debugPrint;
-import 'package:flutter/gestures.dart' show kPrimaryButton;
+import 'package:flutter/gestures.dart' show kPrimaryButton, PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 import '../game_controller.dart';
 import 'hint_panel.dart';
@@ -28,10 +28,11 @@ class _DirectTapState extends State<_DirectTap> {
   int? _pointer;
   Offset? _origin;
   bool _moved = false;
+  bool _acceptedOnDown = false;
   void _trace(String event, int pointer) {
     if (_touchTrace) debugPrint('Sudoku touch ${widget.label}: $event #$pointer');
   }
-  void _reset() { _pointer = null; _origin = null; _moved = false; }
+  void _reset() { _pointer = null; _origin = null; _moved = false; _acceptedOnDown = false; }
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
@@ -40,12 +41,18 @@ class _DirectTapState extends State<_DirectTap> {
     child: Listener(
       behavior: HitTestBehavior.opaque,
       onPointerDown: (event) {
-        _trace('down', event.pointer);
+        _trace('down ${event.kind}', event.pointer);
         if (_pointer != null) { _moved = true; return; }
         if (widget.onTap == null || event.buttons != kPrimaryButton) return;
         _pointer = event.pointer;
         _origin = event.position;
         _moved = false;
+        if (event.kind == PointerDeviceKind.stylus ||
+            event.kind == PointerDeviceKind.invertedStylus) {
+          _acceptedOnDown = true;
+          _trace('accepted stylus down', event.pointer);
+          widget.onTap!();
+        }
       },
       onPointerMove: (event) {
         if (_pointer == event.pointer &&
@@ -60,7 +67,7 @@ class _DirectTapState extends State<_DirectTap> {
         if (_pointer != event.pointer) return;
         final size = context.size;
         final inside = size != null && (Offset.zero & size).contains(event.localPosition);
-        final accept = !_moved && inside &&
+        final accept = !_acceptedOnDown && !_moved && inside &&
             (event.position - _origin!).distance <= 12;
         _reset();
         if (accept && widget.onTap != null) {
