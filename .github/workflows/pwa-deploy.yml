@@ -18,9 +18,17 @@ jobs:
         with:
           channel: stable
       - run: flutter --version
+      - name: Prepare offline Korean fonts
+        run: |
+          mkdir -p assets/fonts
+          curl --fail --location --retry 3 -o assets/fonts/NotoSansKR-Regular.otf https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/OTF/Korean/NotoSansCJKkr-Regular.otf
+          curl --fail --location --retry 3 -o assets/fonts/NotoSansKR-Bold.otf https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/OTF/Korean/NotoSansCJKkr-Bold.otf
+          curl --fail --location --retry 3 -o assets/fonts/OFL.txt https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/LICENSE
+          python3 tools/prepare_offline_fonts.py
       - run: flutter pub get
       - name: Build web
         run: flutter build web --release --base-href "/${{ github.event.repository.name }}/" --no-web-resources-cdn
+      - run: cp assets/fonts/OFL.txt build/web/OFL-NotoSansCJK.txt
       - run: python3 tools/build_pwa_cache.py
       - uses: actions/upload-pages-artifact@v3
         with:
