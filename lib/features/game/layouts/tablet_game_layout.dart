@@ -10,20 +10,22 @@ class TabletGameLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, size) {
-      const gap = 24.0;
-      const padding = 16.0;
+      final shortSide = math.min(size.maxWidth, size.maxHeight);
+      final gap = (shortSide * 0.025).clamp(12.0, 40.0).toDouble();
+      final horizontalPadding = (shortSide * 0.02).clamp(8.0, 32.0).toDouble();
+      final verticalPadding = horizontalPadding;
       final scale = MediaQuery.of(context).textScaler.scale(14) / 14;
       final statusHeight = 52.0 * math.max(1.0, scale);
-      final actionsHeight = 68.0 * math.max(1.0, scale);
+      final actionsHeight = 88.0 * math.max(1.0, scale);
       final headerHeight = statusHeight + 24 + actionsHeight + 20;
-      final availableWidth = size.maxWidth - padding * 2 - gap;
-      final side = math.min(800.0, math.min(size.maxHeight - padding * 2,
-          (availableWidth + headerHeight) / 2)).clamp(180.0, 800.0).toDouble();
+      final availableWidth = size.maxWidth - horizontalPadding * 2 - gap;
+      final side = math.max(180.0, math.min(size.maxHeight - verticalPadding * 2,
+          (availableWidth + headerHeight) / 2));
       final panelWidth = math.max(240.0, side - headerHeight);
       final panelHeight = headerHeight + panelWidth;
       return Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(padding),
+          padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: verticalPadding),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -31,7 +33,7 @@ class TabletGameLayout extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(width: side, child: SudokuBoard(game: game)),
-                const SizedBox(width: gap),
+                SizedBox(width: gap),
                 SizedBox(
                   width: panelWidth,
                   height: side,
