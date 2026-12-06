@@ -38,6 +38,7 @@ class SudokuBoard extends StatelessWidget {
       return CustomPaint(
         foregroundPainter: SudokuGridPainter(MediaQuery.of(context).devicePixelRatio),
         child: GridView.builder(
+          primary: false,
           padding: EdgeInsets.zero,
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 9),
@@ -50,6 +51,7 @@ class SudokuBoard extends StatelessWidget {
             final same = sr != null && sc != null && v != 0 && v == game.board[sr][sc];
             final related = sr != null && sc != null && (r == sr || c == sc || (r ~/ 3 == sr ~/ 3 && c ~/ 3 == sc ~/ 3));
             return GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: () => game.selectCell(r, c),
               child: ColoredBox(
                 color: game.conflicts(r,c) ? const Color(0xFFFFDCE5) : selected ? const Color(0xFFA9CBF5) : same ? const Color(0xFFCEDFF6) : related ? const Color(0xFFEAF0F8) : Colors.white,
@@ -187,6 +189,7 @@ class NumberPad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GridView.count(
+    primary: false,
     crossAxisCount: wide ? 3 : 9,
     shrinkWrap: true,
     physics: const NeverScrollableScrollPhysics(),

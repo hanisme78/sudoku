@@ -23,11 +23,17 @@ class TabletGameLayout extends StatelessWidget {
           (availableWidth + headerHeight) / 2));
       final panelWidth = math.max(240.0, side - headerHeight);
       final panelHeight = headerHeight + panelWidth;
+      final contentHeight = panelHeight + (game.isCompleted ? 32 : 0);
+      final needsVerticalScroll = side + verticalPadding * 2 > size.maxHeight + 0.01;
+      final needsHorizontalScroll = side + gap + panelWidth > size.maxWidth - horizontalPadding * 2 + 0.01;
+      final needsPanelScroll = contentHeight > side + 0.01;
       return Center(
         child: SingleChildScrollView(
+          physics: needsVerticalScroll ? null : const NeverScrollableScrollPhysics(),
           padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: verticalPadding),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
+            physics: needsHorizontalScroll ? null : const NeverScrollableScrollPhysics(),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -38,8 +44,9 @@ class TabletGameLayout extends StatelessWidget {
                   width: panelWidth,
                   height: side,
                   child: SingleChildScrollView(
+                    physics: needsPanelScroll ? null : const NeverScrollableScrollPhysics(),
                     child: SizedBox(
-                      height: panelHeight + (game.isCompleted ? 32 : 0),
+                      height: contentHeight,
                       child: Column(
                         children: [
                           SizedBox(height: statusHeight,

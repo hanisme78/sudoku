@@ -16,7 +16,7 @@ class HomeScreen extends ConsumerWidget {
     Future<void> open() async {
       game.resume();
       await Navigator.of(context).push(PageRouteBuilder<void>(
-        pageBuilder: (_, __, ___) => const GameScreen(),
+        pageBuilder: (_, _, _) => const GameScreen(),
         transitionDuration: Duration.zero,
         reverseTransitionDuration: Duration.zero,
       ));
