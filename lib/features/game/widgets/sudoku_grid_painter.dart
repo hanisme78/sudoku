@@ -8,7 +8,7 @@ class SudokuGridPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     // Filled strips avoid half-pixel stroke edges and doubled cell borders.
     for (final thick in [false, true]) {
-      final pixels = ((thick ? 3.0 : 2.0) * dpr).round().clamp(1, 100).toInt();
+      final pixels = ((thick ? 4.0 : 3.0) * dpr).round().clamp(1, 100).toInt();
       final width = pixels / dpr;
       final paint = Paint()
         ..color = thick ? const Color(0xFF34445B) : const Color(0xFFCBD5E1)

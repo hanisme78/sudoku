@@ -10,7 +10,7 @@ class GameScreen extends ConsumerWidget {
   const GameScreen({super.key});
   @override Widget build(BuildContext context, WidgetRef ref) {
     final game = ref.watch(gameControllerProvider);
-    return Scaffold(backgroundColor: Colors.white, appBar: AppBar(backgroundColor: Colors.white, centerTitle: true, title: const Text('Sudoku'), actions: [
+    return Scaffold(backgroundColor: Colors.white, appBar: AppBar(elevation: 0, scrolledUnderElevation: 0, surfaceTintColor: Colors.transparent, backgroundColor: Colors.white, centerTitle: true, title: const Text('Sudoku'), actions: [
       IconButton(
         tooltip: '일시정지',
         icon: const Icon(Icons.pause_rounded),
