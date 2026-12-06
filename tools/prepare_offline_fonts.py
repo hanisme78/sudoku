@@ -21,10 +21,21 @@ if 'family: SudokuKorean' not in s:
     else:
         s = s[:stop].rstrip() + '\n  fonts:\n' + entry + '\n' + s[stop:]
     p.write_text(s, encoding='utf-8')
+# Register the variable Inter font without replacing existing font entries.
+s = Path('pubspec.yaml').read_text(encoding='utf-8')
+if 'family: Inter' not in s:
+    s, n = re.subn(r'^  fonts:[ \t]*$', '  fonts:\n    - family: Inter\n      fonts:\n        - asset: assets/fonts/Inter.ttf', s, count=1, flags=re.M)
+    assert n == 1, 'Missing fonts section'
+    Path('pubspec.yaml').write_text(s, encoding='utf-8')
 p = Path('lib/main.dart')
 s = p.read_text(encoding='utf-8')
 if 'SudokuKorean' not in s:
     s, n = re.subn(r'\btheme:\s*ThemeData\(', "theme: ThemeData(\n        fontFamilyFallback: const ['SudokuKorean'],", s, count=1)
+    assert n == 1, 'ThemeData not found'
+    p.write_text(s, encoding='utf-8')
+s = p.read_text(encoding='utf-8')
+if not re.search(r"fontFamily:\s*['\"]Inter['\"]", s):
+    s, n = re.subn(r'\btheme:\s*ThemeData\(', "theme: ThemeData(\n        fontFamily: 'Inter',", s, count=1)
     assert n == 1, 'ThemeData not found'
     p.write_text(s, encoding='utf-8')
 p = Path('lib/features/game/game_screen.dart')
