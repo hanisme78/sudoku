@@ -133,7 +133,7 @@ class SudokuBoard extends StatelessWidget {
                 child: v != 0 ? Center(child: Text('$v', style: TextStyle(
                   fontSize: cell * .58,
                   color: game.isWrong(r,c) ? const Color(0xFFD32F2F) : game.isFixed(r,c) ? const Color(0xFF29384E) : blue,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w400,
                 ))) : Column(children: List.generate(3, (a) => Expanded(
                   child: Row(children: List.generate(3, (b) {
                     final n = a * 3 + b + 1;
