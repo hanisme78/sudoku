@@ -1,3 +1,4 @@
+import '../../core/app_colors.dart';
 import 'package:material_ui/material_ui.dart';
 import '../game/sudoku_difficulty.dart';
 
@@ -71,7 +72,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               SizedBox(width: 65, child: Text(d.title)),
               Expanded(child: LinearProgressIndicator(
                 value: totalCount == 0 ? 0 : difficultyCount(d) / totalCount,
-                color: const Color(0xFF3978E8), backgroundColor: const Color(0xFFE2E8F0))),
+                color: appBlue, backgroundColor: const Color(0xFFE2E8F0))),
               const SizedBox(width: 12),
               Text('${difficultyCount(d)}회'),
             ])),
@@ -80,7 +81,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           if (rows.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: Text('최근 완료 이력이 없습니다.'))),
           for (final r in rows) ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.check_circle_outline, color: Color(0xFF3978E8)),
+            leading: const Icon(Icons.check_circle_outline, color: appBlue),
             title: Text(SudokuDifficulty.values.byName(r['difficulty'] as String).title),
             subtitle: Text('${_date(r['completedAt'] as String)} · 실수 ${r['mistakes']}회 · 힌트 ${r['hints']}회'),
             trailing: Text(_time(r['seconds'] as int), style: const TextStyle(fontWeight: FontWeight.bold)),

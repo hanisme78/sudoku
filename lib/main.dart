@@ -1,3 +1,4 @@
+import 'core/app_colors.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,7 +28,7 @@ class SudokuApp extends StatelessWidget {
         scaffoldBackgroundColor:
             const Color(0xFFF8FAFC),
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF3978E8),
+          seedColor: appBlue,
           brightness: Brightness.light,
         ),
       ),

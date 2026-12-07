@@ -1,3 +1,4 @@
+import '../../../core/app_colors.dart';
 import 'package:material_ui/material_ui.dart';
 import '../game_controller.dart';
 
@@ -20,7 +21,7 @@ Future<void> showPauseDialog(BuildContext context, GameController game) async {
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: const BoxDecoration(color: Color(0xFFEAF2FF), shape: BoxShape.circle),
-                child: const Icon(Icons.pause_rounded, size: 32, color: Color(0xFF3978E8)),
+                child: const Icon(Icons.pause_rounded, size: 32, color: appBlue),
               ),
               const SizedBox(height: 20),
               const Text('일시정지', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Color(0xFF172B49))),
@@ -31,7 +32,7 @@ Future<void> showPauseDialog(BuildContext context, GameController game) async {
               const SizedBox(height: 26),
               SizedBox(width: double.infinity, child: FilledButton(
                 onPressed: () => Navigator.of(ctx).pop(),
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF3978E8), minimumSize: const Size(0, 50)),
+                style: FilledButton.styleFrom(backgroundColor: appBlue, minimumSize: const Size(0, 50)),
                 child: const Text('다시 시작하기'),
               )),
             ]),

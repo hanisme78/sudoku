@@ -2,11 +2,25 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding, WidgetsBindingObserver, AppLifecycleState;
 import 'sudoku_engine.dart';
 import 'sudoku_hint_engine.dart';
 import 'sudoku_difficulty.dart';
 
-class GameController extends ChangeNotifier {
+class GameController extends ChangeNotifier with WidgetsBindingObserver {
+  GameController() {
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      persist();
+    }
+  }
   final _engine = SudokuEngine();
   SudokuDifficulty difficulty = SudokuDifficulty.medium;
   SudokuPuzzle? puzzle;
@@ -18,7 +32,15 @@ class GameController extends ChangeNotifier {
   final _clock = Stopwatch();
   final _timeChanges = ValueNotifier<int>(0);
   ValueListenable<int> get timeChanges => _timeChanges;
-  void _tick(Timer timer) { persist(); _timeChanges.value = seconds; }
+  static const _checkpointInterval = 5;
+  int _lastCheckpoint = 0;
+  void _tick(Timer timer) {
+    final elapsed = seconds;
+    _timeChanges.value = elapsed;
+    if (elapsed - _lastCheckpoint >= _checkpointInterval) {
+      persist();
+    }
+  }
   int _offset = 0;
   bool _isPaused = false;
   bool get isPaused => _isPaused;
@@ -129,7 +151,18 @@ class GameController extends ChangeNotifier {
   void persist() {
     if (!isReady || _prefs == null) return;
     final value = isCompleted ? null : jsonEncode({'difficulty':difficulty.name,'puzzle':puzzle!.puzzle,'solution':puzzle!.solution,'board':board,'notes':notes.map((r)=>r.map((v)=>v.toList()).toList()).toList(),'mistakes':mistakes,'hints':hintsUsed,'seconds':seconds,'row':selectedRow,'col':selectedCol,'noteMode':noteMode});
-    _writes = _writes.then((_) async { if (value == null) { await _prefs!.remove('sudoku.active.v1'); } else { await _prefs!.setString('sudoku.active.v1', value); } }).catchError((Object e) { debugPrint('Sudoku save failed: $e'); });
+    _lastCheckpoint = seconds;
+    final prefs = _prefs!;
+    _writes = _writes.then((_) async {
+      final saved = value == null
+          ? await prefs.remove('sudoku.active.v1')
+          : await prefs.setString('sudoku.active.v1', value);
+      if (!saved) {
+        throw StateError('Active game save failed');
+      }
+    }).catchError((Object e) {
+      debugPrint('Sudoku save failed: $e');
+    });
   }
   void resume() { if (!hasSavedGame || _isPaused) return; _clock.start(); _timer?.cancel(); _timer = Timer.periodic(const Duration(seconds:1), _tick); }
   void pause() { _clock.stop(); _timer?.cancel(); persist(); _timeChanges.value = seconds; notifyListeners(); }
@@ -145,7 +178,7 @@ class GameController extends ChangeNotifier {
   }
 
   Timer? _timer;
-  final _history = <({List<List<int>> board, List<List<Set<int>>> notes})>[];
+  final _history = <({int index, int value, int noteMask, List<int> removedPeers, int placedNumber})>[];
   bool get isReady => puzzle != null;
   bool get canUndo => _history.isNotEmpty && !isCompleted;
   bool get isCompleted {
@@ -159,15 +192,21 @@ class GameController extends ChangeNotifier {
     return true;
   }
   String get elapsed { final s = seconds; return '${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}'; }
-  int remaining(int n) {
-    var count = 9;
+  List<int> remainingCounts() {
+    final counts = List<int>.filled(10, 9);
+    final solution = puzzle?.solution;
+    if (solution == null) return counts;
     for (var r = 0; r < 9; r++) {
       for (var c = 0; c < 9; c++) {
-        if (board[r][c] == n && !isWrong(r, c)) count--;
+        final n = board[r][c];
+        if (n >= 1 && n <= 9 && n == solution[r][c]) {
+          counts[n]--;
+        }
       }
     }
-    return count;
+    return counts;
   }
+  int remaining(int n) => n >= 1 && n <= 9 ? remainingCounts()[n] : 9;
   void startNewGame({SudokuDifficulty? newDifficulty}) {
     if (_isPaused) return;
     _recorded = false;
@@ -186,8 +225,40 @@ class GameController extends ChangeNotifier {
   void selectCell(int r, int c) { if (_isPaused) return; selectedRow = r; selectedCol = c; persist(); notifyListeners(); }
   bool isFixed(int r, int c) => puzzle!.puzzle[r][c] != 0;
   void toggleNoteMode() { if (_isPaused) return; noteMode = !noteMode; persist(); notifyListeners(); }
-  void _save() => _history.add((board: board.map((r) => List<int>.from(r)).toList(), notes: notes.map((r) => r.map((s) => Set<int>.from(s)).toList()).toList()));
-  void undo() { if (_isPaused || !canUndo) return; _clearConflict(); final old = _history.removeLast(); board = old.board; notes = old.notes; persist(); notifyListeners(); }
+  void _save(int r, int c, {int placedNumber = 0}) {
+    var mask = 0;
+    for (final n in notes[r][c]) {
+      mask |= 1 << n;
+    }
+    final removedPeers = <int>[];
+    if (placedNumber != 0) {
+      for (var i = 0; i < 9; i++) {
+        for (var j = 0; j < 9; j++) {
+          if (i == r && j == c) continue;
+          if ((i == r || j == c ||
+              (i ~/ 3 == r ~/ 3 && j ~/ 3 == c ~/ 3)) &&
+              notes[i][j].contains(placedNumber)) {
+            removedPeers.add(i * 9 + j);
+          }
+        }
+      }
+    }
+    _history.add((index: r * 9 + c, value: board[r][c],
+      noteMask: mask, removedPeers: removedPeers, placedNumber: placedNumber));
+  }
+  void undo() {
+    if (_isPaused || !canUndo) return;
+    _clearConflict();
+    final old = _history.removeLast();
+    final r = old.index ~/ 9, c = old.index % 9;
+    board[r][c] = old.value;
+    notes[r][c] = {for (var n = 1; n <= 9; n++)
+      if ((old.noteMask & (1 << n)) != 0) n};
+    for (final i in old.removedPeers) {
+      notes[i ~/ 9][i % 9].add(old.placedNumber);
+    }
+    persist(); notifyListeners();
+  }
   void _place(int r, int c, int n) {
     board[r][c] = n; notes[r][c].clear();
     for (var i = 0; i < 9; i++) { for (var j = 0; j < 9; j++) { if (i == r || j == c || (i ~/ 3 == r ~/ 3 && j ~/ 3 == c ~/ 3)) notes[i][j].remove(n); } }
@@ -211,10 +282,10 @@ class GameController extends ChangeNotifier {
     final r = selectedRow!, c = selectedCol!;
     if (isFixed(r,c)) return;
     _clearConflict();
-    if (n == 0) { _save(); board[r][c] = 0; notes[r][c].clear(); }
-    else if (noteMode) { if (board[r][c] != 0) { notifyListeners(); return; } _save(); if (!notes[r][c].add(n)) notes[r][c].remove(n); }
-    else if (n != puzzle!.solution[r][c]) { if (board[r][c] == n) { notifyListeners(); return; } _save(); mistakes++; _wrongRow = r; _wrongCol = c; board[r][c] = n; notes[r][c].clear(); }
-    else { if (board[r][c] == n) { notifyListeners(); return; } _save(); _place(r,c,n); }
+    if (n == 0) { _save(r, c); board[r][c] = 0; notes[r][c].clear(); }
+    else if (noteMode) { if (board[r][c] != 0) { notifyListeners(); return; } _save(r, c); if (!notes[r][c].add(n)) notes[r][c].remove(n); }
+    else if (n != puzzle!.solution[r][c]) { if (board[r][c] == n) { notifyListeners(); return; } _save(r, c); mistakes++; _wrongRow = r; _wrongCol = c; board[r][c] = n; notes[r][c].clear(); }
+    else { if (board[r][c] == n) { notifyListeners(); return; } _save(r, c, placedNumber: n); _place(r,c,n); }
     persist(); notifyListeners();
   }
   SudokuHint? requestHint() {
@@ -237,12 +308,12 @@ class GameController extends ChangeNotifier {
     final n = hint.answer;
     if (n == null) { selectCell(r, c); return; }
     if (isFixed(r,c) || board[r][c] != 0 || puzzle!.solution[r][c] != n) return;
-    _save();
+    _save(r, c, placedNumber: n);
     _clearConflict();
     selectedRow = r; selectedCol = c;
     _place(r,c,n);
     persist(); notifyListeners();
   }
   void changeDifficulty(SudokuDifficulty value) => startNewGame(newDifficulty: value);
-  @override void dispose() { _timer?.cancel(); _clock.stop(); _timeChanges.dispose(); super.dispose(); }
+  @override void dispose() { WidgetsBinding.instance.removeObserver(this); _timer?.cancel(); _clock.stop(); _timeChanges.dispose(); super.dispose(); }
 }

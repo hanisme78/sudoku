@@ -1,3 +1,4 @@
+import '../../core/app_colors.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'game_controller.dart';
@@ -37,7 +38,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: const BoxDecoration(color: Color(0xFFEAF2FF), shape: BoxShape.circle),
-                  child: const Icon(Icons.emoji_events_rounded, size: 44, color: Color(0xFF3978E8)),
+                  child: const Icon(Icons.emoji_events_rounded, size: 44, color: appBlue),
                 ),
                 const SizedBox(height: 20),
                 const Text('축하합니다!', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Color(0xFF172B49))),
@@ -59,7 +60,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                 ),
                 const SizedBox(height: 24),
                 SizedBox(width: double.infinity, child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF3978E8), minimumSize: const Size(0, 50)),
+                  style: FilledButton.styleFrom(backgroundColor: appBlue, minimumSize: const Size(0, 50)),
                   onPressed: () => Navigator.of(dialogContext).pop(true),
                   child: const Text('홈으로 돌아가기'),
                 )),

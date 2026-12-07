@@ -23,6 +23,7 @@ jobs:
           test -s assets/fonts/Roboto.ttf
           test -s assets/fonts/Pretendard-Regular.otf
           test -s assets/fonts/Pretendard-Bold.otf
+      - run: python3 tools/sync_version.py
       - run: flutter pub get
       - name: Build web
         run: flutter build web --release --base-href "/${{ github.event.repository.name }}/" --no-web-resources-cdn

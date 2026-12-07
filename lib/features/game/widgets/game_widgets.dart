@@ -1,3 +1,4 @@
+import '../../../core/app_colors.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier, kIsWeb, defaultTargetPlatform, TargetPlatform, debugPrint;
 import 'package:flutter/gestures.dart' show kPrimaryButton, PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
@@ -5,7 +6,7 @@ import '../game_controller.dart';
 import 'hint_panel.dart';
 import 'sudoku_grid_painter.dart';
 import '../sudoku_difficulty.dart';
-const blue = Color(0xFF3978E8);
+const blue = appBlue;
 
 bool _useDirectTouch(BuildContext context) => kIsWeb &&
     defaultTargetPlatform == TargetPlatform.iOS &&
@@ -128,7 +129,7 @@ class _SudokuBoardState extends State<SudokuBoard> {
   final _cells = <ValueNotifier<_CellVisual>>[];
   GameController get game => widget.game;
 
-  _CellVisual _visual(int i) {
+  _CellVisual _visual(int i, int selectedValue) {
     if (game.isPaused) {
       return (paused: true, value: 0, notes: 0,
       highlight: 0, background: Colors.white, foreground: blue);
@@ -136,7 +137,6 @@ class _SudokuBoardState extends State<SudokuBoard> {
     final r = i ~/ 9, c = i % 9, v = game.board[r][c];
     final sr = game.selectedRow, sc = game.selectedCol;
     final selected = r == sr && c == sc;
-    final selectedValue = sr != null && sc != null ? game.board[sr][sc] : 0;
     final same = v != 0 && v == selectedValue;
     final related = sr != null && sc != null && (r == sr || c == sc ||
         (r ~/ 3 == sr ~/ 3 && c ~/ 3 == sc ~/ 3));
@@ -150,14 +150,21 @@ class _SudokuBoardState extends State<SudokuBoard> {
       foreground: v == 0 ? blue : game.isWrong(r,c) ? const Color(0xFFD32F2F) : game.isFixed(r,c) ? const Color(0xFF29384E) : blue);
   }
 
+  int get _selectedValue {
+    final r = game.selectedRow, c = game.selectedCol;
+    return !game.isPaused && r != null && c != null ? game.board[r][c] : 0;
+  }
+
   void _refresh() {
     if (!game.isReady) return;
-    for (var i = 0; i < 81; i++) { _cells[i].value = _visual(i); }
+    final selectedValue = _selectedValue;
+    for (var i = 0; i < 81; i++) { _cells[i].value = _visual(i, selectedValue); }
   }
   @override
   void initState() {
     super.initState();
-    for (var i = 0; i < 81; i++) { _cells.add(ValueNotifier(_visual(i))); }
+    final selectedValue = _selectedValue;
+    for (var i = 0; i < 81; i++) { _cells.add(ValueNotifier(_visual(i, selectedValue))); }
     game.addListener(_refresh);
   }
   @override
@@ -200,16 +207,19 @@ class _SudokuBoardState extends State<SudokuBoard> {
                   leadingDistribution: TextLeadingDistribution.even,
                   color: visual.foreground,
                   fontWeight: FontWeight.w400,
-                ))) : Padding(
+                ))) : visual.notes == 0 ? const SizedBox.expand() : Padding(
                   padding: EdgeInsets.all(cell * .05),
                   child: Column(children: List.generate(3, (a) => Expanded(
                     child: Row(children: List.generate(3, (b) {
                       final n = a * 3 + b + 1;
-                      final highlighted = n == visual.highlight && (visual.notes & (1 << n)) != 0;
+                      if ((visual.notes & (1 << n)) == 0) {
+                        return const Expanded(child: SizedBox.expand());
+                      }
+                      final highlighted = n == visual.highlight;
                       return Expanded(child: Center(child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          (visual.notes & (1 << n)) != 0 ? '$n' : '',
+                          '$n',
                           style: TextStyle(
                             fontSize: cell * .26,
                             height: 1.0,
@@ -346,7 +356,9 @@ class NumberPad extends StatelessWidget {
   const NumberPad({super.key, required this.game, required this.wide});
 
   @override
-  Widget build(BuildContext context) => GridView.count(
+  Widget build(BuildContext context) {
+    final remaining = game.remainingCounts();
+    return GridView.count(
     crossAxisCount: wide ? 3 : 9,
     shrinkWrap: true,
     physics: const NeverScrollableScrollPhysics(),
@@ -356,7 +368,7 @@ class NumberPad extends StatelessWidget {
     padding: EdgeInsets.zero,
     children: List.generate(9, (i) {
       final n = i + 1;
-      final completed = game.remaining(n) <= 0;
+      final completed = remaining[n] <= 0;
       final enabled = !game.isPaused && !completed;
       return Material(
         color: wide ? const Color(0xFFEDF3FB) : Colors.transparent,
@@ -382,6 +394,7 @@ class NumberPad extends StatelessWidget {
       );
     }),
   );
+  }
 }
 
 class _ActionIconPainter extends CustomPainter {

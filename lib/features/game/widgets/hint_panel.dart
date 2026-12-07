@@ -1,3 +1,4 @@
+import '../../../core/app_colors.dart';
 import 'package:material_ui/material_ui.dart';
 import '../game_controller.dart';
 import 'sudoku_grid_painter.dart';
@@ -15,12 +16,12 @@ Future<void> showSudokuHint(BuildContext context, GameController game) async {
         child: SingleChildScrollView(child: Padding(
           padding: const EdgeInsets.all(28),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(padding: const EdgeInsets.all(18), decoration: const BoxDecoration(color: Color(0xFFEAF2FF), shape: BoxShape.circle), child: const Icon(Icons.lightbulb_outline, size: 32, color: Color(0xFF3978E8))),
+            Container(padding: const EdgeInsets.all(18), decoration: const BoxDecoration(color: Color(0xFFEAF2FF), shape: BoxShape.circle), child: const Icon(Icons.lightbulb_outline, size: 32, color: appBlue)),
             const SizedBox(height: 20),
             const Text('힌트', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Color(0xFF172B49))),
             if (hint != null) ...[
               const SizedBox(height: 12),
-              Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), decoration: BoxDecoration(color: const Color(0xFFEAF2FF), borderRadius: BorderRadius.circular(20)), child: Text('${stage+1} / ${hint.steps.length}', style: const TextStyle(color: Color(0xFF3978E8), fontWeight: FontWeight.bold))),
+              Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), decoration: BoxDecoration(color: const Color(0xFFEAF2FF), borderRadius: BorderRadius.circular(20)), child: Text('${stage+1} / ${hint.steps.length}', style: const TextStyle(color: appBlue, fontWeight: FontWeight.bold))),
               const SizedBox(height: 16),
               ConstrainedBox(constraints: const BoxConstraints(maxWidth: 216), child: AspectRatio(aspectRatio: 1, child: CustomPaint(
                 foregroundPainter: SudokuGridPainter(MediaQuery.of(context).devicePixelRatio),
@@ -53,7 +54,7 @@ Future<void> showSudokuHint(BuildContext context, GameController game) async {
                   }
                 },
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF3978E8),
+                  backgroundColor: appBlue,
                   minimumSize: const Size(0, 50),
                 ),
                 child: Text(hint != null && stage < hint.steps.length - 1 ? '다음' : '닫기'),
