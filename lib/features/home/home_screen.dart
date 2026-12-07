@@ -4,7 +4,7 @@ import '../game/game_screen.dart';
 import '../game/sudoku_difficulty.dart';
 import '../game/widgets/new_game_dialog.dart';
 
-const _appVersion = '1.0.2';
+const _appVersion = '1.0.3';
 const _blue = Color(0xFF3978E8);
 const _ink = Color(0xFF172B49);
 const _muted = Color(0xFF64748B);

@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform, debugPrint;
+import 'package:flutter/foundation.dart' show ValueNotifier, kIsWeb, defaultTargetPlatform, TargetPlatform, debugPrint;
 import 'package:flutter/gestures.dart' show kPrimaryButton, PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 import '../game_controller.dart';
@@ -56,7 +56,9 @@ class _DirectTapState extends State<_DirectTap> {
       },
       onPointerMove: (event) {
         if (_pointer == event.pointer &&
-            (event.position - _origin!).distance > 12) _moved = true;
+            (event.position - _origin!).distance > 12) {
+          _moved = true;
+        }
       },
       onPointerCancel: (event) {
         _trace('cancel', event.pointer);
@@ -112,48 +114,102 @@ class GameStatus extends StatelessWidget {
     ],
   );
 }
-class SudokuBoard extends StatelessWidget {
+typedef _CellVisual = ({bool paused, int value, int notes, int highlight,
+  Color background, Color foreground});
+
+class SudokuBoard extends StatefulWidget {
   final GameController game;
   const SudokuBoard({super.key, required this.game});
-
   @override
-  Widget build(BuildContext context) => AspectRatio(
+  State<SudokuBoard> createState() => _SudokuBoardState();
+}
+
+class _SudokuBoardState extends State<SudokuBoard> {
+  final _cells = <ValueNotifier<_CellVisual>>[];
+  GameController get game => widget.game;
+
+  _CellVisual _visual(int i) {
+    if (game.isPaused) {
+      return (paused: true, value: 0, notes: 0,
+      highlight: 0, background: Colors.white, foreground: blue);
+    }
+    final r = i ~/ 9, c = i % 9, v = game.board[r][c];
+    final sr = game.selectedRow, sc = game.selectedCol;
+    final selected = r == sr && c == sc;
+    final selectedValue = sr != null && sc != null ? game.board[sr][sc] : 0;
+    final same = v != 0 && v == selectedValue;
+    final related = sr != null && sc != null && (r == sr || c == sc ||
+        (r ~/ 3 == sr ~/ 3 && c ~/ 3 == sc ~/ 3));
+    var mask = 0;
+    if (v == 0) {
+      for (final n in game.notes[r][c]) { mask |= 1 << n; }
+    }
+    return (paused: false, value: v, notes: mask,
+      highlight: selectedValue > 0 && (mask & (1 << selectedValue)) != 0 ? selectedValue : 0,
+      background: game.conflicts(r,c) ? const Color(0xFFFFDCE5) : selected ? const Color(0xFFA9CBF5) : same ? const Color(0xFFCEDFF6) : related ? const Color(0xFFEAF0F8) : Colors.white,
+      foreground: v == 0 ? blue : game.isWrong(r,c) ? const Color(0xFFD32F2F) : game.isFixed(r,c) ? const Color(0xFF29384E) : blue);
+  }
+
+  void _refresh() {
+    if (!game.isReady) return;
+    for (var i = 0; i < 81; i++) { _cells[i].value = _visual(i); }
+  }
+  @override
+  void initState() {
+    super.initState();
+    for (var i = 0; i < 81; i++) { _cells.add(ValueNotifier(_visual(i))); }
+    game.addListener(_refresh);
+  }
+  @override
+  void didUpdateWidget(covariant SudokuBoard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.game != game) {
+      oldWidget.game.removeListener(_refresh);
+      game.addListener(_refresh);
+      _refresh();
+    }
+  }
+  @override
+  void dispose() {
+    game.removeListener(_refresh);
+    for (final cell in _cells) { cell.dispose(); }
+    super.dispose();
+  }
+  Widget? _cachedBoard;
+  @override
+  Widget build(BuildContext context) => _cachedBoard ??= AspectRatio(
     aspectRatio: 1,
     child: LayoutBuilder(builder: (context, size) {
       final cell = size.maxWidth / 9;
-      return CustomPaint(
-        foregroundPainter: SudokuGridPainter(MediaQuery.of(context).devicePixelRatio),
-        child: GridView.builder(
+      return Stack(fit: StackFit.expand, children: [
+        GridView.builder(
           padding: EdgeInsets.zero,
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 9),
           itemCount: 81,
-          itemBuilder: (context, i) {
-            if (game.isPaused) return const ColoredBox(color: Colors.white);
-            final r = i ~/ 9, c = i % 9, v = game.board[r][c];
-            final sr = game.selectedRow, sc = game.selectedCol;
-            final selected = r == sr && c == sc;
-            final selectedValue = sr != null && sc != null ? game.board[sr][sc] : 0;
-            final same = v != 0 && v == selectedValue;
-            final related = sr != null && sc != null && (r == sr || c == sc || (r ~/ 3 == sr ~/ 3 && c ~/ 3 == sc ~/ 3));
+          itemBuilder: (context, i) => ValueListenableBuilder<_CellVisual>(
+            valueListenable: _cells[i],
+            builder: (context, visual, child) {
+              if (visual.paused) return const ColoredBox(color: Colors.white);
+              final r = i ~/ 9, c = i % 9, v = visual.value;
             return _cellTap(context, 'cell $r,$c', () => game.selectCell(r, c), ColoredBox(
-                color: game.conflicts(r,c) ? const Color(0xFFFFDCE5) : selected ? const Color(0xFFA9CBF5) : same ? const Color(0xFFCEDFF6) : related ? const Color(0xFFEAF0F8) : Colors.white,
+                color: visual.background,
                 child: v != 0 ? Center(child: Text('$v', style: TextStyle(
                   fontSize: cell * .58,
                   height: 1.0,
                   leadingDistribution: TextLeadingDistribution.even,
-                  color: game.isWrong(r,c) ? const Color(0xFFD32F2F) : game.isFixed(r,c) ? const Color(0xFF29384E) : blue,
+                  color: visual.foreground,
                   fontWeight: FontWeight.w400,
                 ))) : Padding(
                   padding: EdgeInsets.all(cell * .05),
                   child: Column(children: List.generate(3, (a) => Expanded(
                     child: Row(children: List.generate(3, (b) {
                       final n = a * 3 + b + 1;
-                      final highlighted = n == selectedValue && game.notes[r][c].contains(n);
+                      final highlighted = n == visual.highlight && (visual.notes & (1 << n)) != 0;
                       return Expanded(child: Center(child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          game.notes[r][c].contains(n) ? '$n' : '',
+                          (visual.notes & (1 << n)) != 0 ? '$n' : '',
                           style: TextStyle(
                             fontSize: cell * .26,
                             height: 1.0,
@@ -168,9 +224,13 @@ class SudokuBoard extends StatelessWidget {
                 ),
               ),
             );
-          },
+            },
+          ),
         ),
-      );
+        IgnorePointer(child: RepaintBoundary(child: CustomPaint(
+          painter: SudokuGridPainter(MediaQuery.of(context).devicePixelRatio),
+        ))),
+      ]);
     }),
   );
 }
