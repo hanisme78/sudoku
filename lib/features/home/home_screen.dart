@@ -4,6 +4,7 @@ import '../game/game_screen.dart';
 import '../game/sudoku_difficulty.dart';
 import '../game/widgets/new_game_dialog.dart';
 
+const _appVersion = '1.0.2';
 const _blue = Color(0xFF3978E8);
 const _ink = Color(0xFF172B49);
 const _muted = Color(0xFF64748B);
@@ -61,7 +62,7 @@ class HomeScreen extends ConsumerWidget {
         ],
       ],
     ]);
-    return Scaffold(body: SafeArea(child: LayoutBuilder(builder: (context, size) {
+    return Scaffold(bottomNavigationBar: const SafeArea(top: false, child: Padding(padding: EdgeInsets.fromLTRB(16, 4, 20, 12), child: Text('v$_appVersion', textAlign: TextAlign.right, style: TextStyle(color: _muted, fontSize: 14)))), body: SafeArea(child: LayoutBuilder(builder: (context, size) {
       final wide = size.maxWidth >= 800;
       return Center(child: SingleChildScrollView(padding: EdgeInsets.all(wide ? 40 : 20), child: ConstrainedBox(constraints: BoxConstraints(maxWidth: wide ? 1000 : 460), child: wide ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: hero), const SizedBox(width: 40), Expanded(child: controls)]) : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [hero, const SizedBox(height: 28), controls]))));
     })));
