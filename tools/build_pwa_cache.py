@@ -7,8 +7,8 @@ from urllib.parse import quote
 root = Path('build/web')
 assert (root / 'main.dart.js').is_file(), 'Build Flutter web first'
 files = sorted(p for p in root.rglob('*') if p.is_file() and p.name not in {'sudoku-sw.js', 'flutter_service_worker.js', '.nojekyll'} and p.suffix != '.map')
-assert any(p.name == 'NotoSansKR-Regular.otf' for p in files), 'Korean font missing from build'
-assert any(p.name == 'NotoSansKR-Bold.otf' for p in files), 'Bold Korean font missing from build'
+assert any(p.name == 'Pretendard-Regular.otf' for p in files), 'Korean font missing from build'
+assert any(p.name == 'Pretendard-Bold.otf' for p in files), 'Bold Korean font missing from build'
 assert any(p.name == 'Roboto.ttf' for p in files), 'Roboto font missing from build'
 h = hashlib.sha256()
 for p in files:

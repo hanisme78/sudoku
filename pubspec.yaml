@@ -96,7 +96,7 @@ flutter:
         - asset: assets/fonts/Roboto.ttf
     - family: SudokuKorean
       fonts:
-        - asset: assets/fonts/NotoSansKR-Regular.otf
-        - asset: assets/fonts/NotoSansKR-Bold.otf
+        - asset: assets/fonts/Pretendard-Regular.otf
+        - asset: assets/fonts/Pretendard-Bold.otf
           weight: 700
 

@@ -35,6 +35,50 @@ class GameController extends ChangeNotifier {
     resume();
     notifyListeners();
   }
+  final List<Map<String, dynamic>> _results = [];
+  List<Map<String, dynamic>> get results => List.unmodifiable(
+    _results.map((r) => Map<String, dynamic>.unmodifiable(r)));
+  static const _statisticsKey = 'sudoku.statistics.v2';
+  static const _recentLimit = 10;
+  final Map<String, Map<String, int>> _totals = {};
+  Map<String, Map<String, int>> get totals => {
+    for (final entry in _totals.entries)
+      entry.key: Map<String, int>.unmodifiable(entry.value),
+  };
+  void _accumulate(Map<String, dynamic> result) {
+    final t = _totals.putIfAbsent(result['difficulty'] as String, () => {
+      'count': 0, 'seconds': 0, 'best': 0, 'perfect': 0,
+      'mistakes': 0, 'hints': 0,
+    });
+    final time = result['seconds'] as int;
+    if (t['count'] == 0 || time < t['best']!) {
+      t['best'] = time;
+    }
+    t['count'] = t['count']! + 1;
+    t['seconds'] = t['seconds']! + time;
+    t['mistakes'] = t['mistakes']! + (result['mistakes'] as int);
+    t['hints'] = t['hints']! + (result['hints'] as int);
+    if (result['mistakes'] == 0) {
+      t['perfect'] = t['perfect']! + 1;
+    }
+  }
+  void _trimResults() {
+    if (_results.length > _recentLimit) {
+      _results.removeRange(_recentLimit, _results.length);
+    }
+  }
+  Future<void> _saveStatistics(String snapshot) async {
+    final prefs = _prefs;
+    if (prefs == null) return;
+    if (!await prefs.setString(_statisticsKey, snapshot)) {
+      throw StateError('Statistics save failed');
+    }
+    await prefs.remove('sudoku.results.v1');
+  }
+  String _statisticsSnapshot() => jsonEncode({
+    'totals': _totals, 'recent': _results,
+  });
+  bool _recorded = false;
   bool loaded = false;
   SharedPreferences? _prefs;
   Future<void> _writes = Future.value();
@@ -42,6 +86,29 @@ class GameController extends ChangeNotifier {
   Future<void> load() async {
     try {
       _prefs = await SharedPreferences.getInstance();
+      try {
+        final saved = _prefs!.getString(_statisticsKey);
+        if (saved != null) {
+          final data = jsonDecode(saved) as Map<String, dynamic>;
+          for (final entry in (data['totals'] as Map).entries) {
+            _totals[entry.key as String] = Map<String, int>.from(entry.value as Map);
+          }
+          _results.addAll((data['recent'] as List)
+              .map((r) => Map<String, dynamic>.from(r as Map)));
+          _trimResults();
+        } else {
+          final rawResults = _prefs!.getString('sudoku.results.v1');
+          if (rawResults != null) {
+            _results.addAll((jsonDecode(rawResults) as List)
+                .map((r) => Map<String, dynamic>.from(r as Map)));
+            for (final result in _results) {
+              _accumulate(result);
+            }
+            _trimResults();
+            await _saveStatistics(_statisticsSnapshot());
+          }
+        }
+      } catch (e) { debugPrint('Sudoku history load failed: $e'); }
       final raw = _prefs!.getString('sudoku.active.v1');
       if (raw != null) {
         final m = jsonDecode(raw) as Map<String, dynamic>;
@@ -103,6 +170,7 @@ class GameController extends ChangeNotifier {
   }
   void startNewGame({SudokuDifficulty? newDifficulty}) {
     if (_isPaused) return;
+    _recorded = false;
     difficulty = newDifficulty ?? difficulty;
     puzzle = _engine.generate(difficulty: difficulty);
     board = puzzle!.puzzle.map((r) => List<int>.from(r)).toList();
@@ -123,7 +191,20 @@ class GameController extends ChangeNotifier {
   void _place(int r, int c, int n) {
     board[r][c] = n; notes[r][c].clear();
     for (var i = 0; i < 9; i++) { for (var j = 0; j < 9; j++) { if (i == r || j == c || (i ~/ 3 == r ~/ 3 && j ~/ 3 == c ~/ 3)) notes[i][j].remove(n); } }
-    if (isCompleted) { _clock.stop(); _timer?.cancel(); }
+    if (isCompleted) {
+      _clock.stop(); _timer?.cancel();
+      if (!_recorded) {
+        _recorded = true;
+        _results.insert(0, {'difficulty': difficulty.name, 'seconds': seconds,
+          'mistakes': mistakes, 'hints': hintsUsed,
+          'completedAt': DateTime.now().toIso8601String()});
+        _accumulate(_results.first);
+        _trimResults();
+        final snapshot = _statisticsSnapshot();
+        _writes = _writes.then((_) => _saveStatistics(snapshot))
+            .catchError((Object e) { debugPrint('Sudoku history save failed: $e'); });
+      }
+    }
   }
   void enterNumber(int n) {
     if (_isPaused || !isReady || isCompleted || selectedRow == null || selectedCol == null || n < 0 || n > 9) return;

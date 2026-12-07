@@ -88,9 +88,19 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     } else if (!game.isCompleted) {
       _completionScheduled = false;
     }
-    return Scaffold(backgroundColor: Colors.white, appBar: AppBar(elevation: 0, scrolledUnderElevation: 0, surfaceTintColor: Colors.transparent, backgroundColor: Colors.white, centerTitle: true, title: const Text('Sudoku'), actions: [
+    return Scaffold(backgroundColor: Colors.white, appBar: AppBar(elevation: 0, scrolledUnderElevation: 0, surfaceTintColor: Colors.transparent, backgroundColor: Colors.white, centerTitle: true, title: const Text('Sudoku'),
+      leading: IconButton(
+        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+        icon: const BackButtonIcon(),
+        iconSize: 28,
+        constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
+        onPressed: () => Navigator.maybePop(context),
+      ),
+      actions: [
       IconButton(
         tooltip: '일시정지',
+        iconSize: 28,
+        constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
         icon: const Icon(Icons.pause_rounded),
         color: const Color(0xFF506A8A),
         onPressed: !game.isReady || game.isPaused || game.isCompleted
@@ -101,7 +111,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         child: Center(child: SizedBox(width: 1, height: 24,
           child: ColoredBox(color: Color(0xFFCBD5E1)))),
       ),
-      IconButton(tooltip: '새로고침', icon: const Icon(Icons.refresh), onPressed: !game.isReady || game.isPaused || game.isCompleted ? null : () async {
+      IconButton(tooltip: '새로고침', iconSize: 28, constraints: const BoxConstraints(minWidth: 56, minHeight: 56), icon: const Icon(Icons.refresh), onPressed: !game.isReady || game.isPaused || game.isCompleted ? null : () async {
       final ok = await confirmNewGame(context, game.difficulty);
       if (context.mounted && ok == true) game.startNewGame();
     })]), body: SafeArea(child: !game.isReady ? const Center(child: CircularProgressIndicator()) : LayoutBuilder(builder: (context, size) => size.maxWidth >= 800 && size.maxWidth > size.maxHeight ? TabletGameLayout(game: game) : MobileGameLayout(game: game))));

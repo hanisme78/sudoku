@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../game/game_screen.dart';
+import 'statistics_screen.dart';
 import '../game/sudoku_difficulty.dart';
 import '../game/widgets/new_game_dialog.dart';
 
-const _appVersion = '1.0.3';
+const _appVersion = '1.2.1';
 const _blue = Color(0xFF3978E8);
 const _ink = Color(0xFF172B49);
 const _muted = Color(0xFF64748B);
@@ -60,6 +61,15 @@ class HomeScreen extends ConsumerWidget {
           _DifficultyTile(difficulty: d, onTap: () => start(d)),
           const SizedBox(height: 10),
         ],
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => StatisticsScreen(results: game.results, totals: game.totals),
+          )),
+          icon: const Icon(Icons.bar_chart_rounded),
+          label: const Text('기록 및 통계'),
+          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+        ),
       ],
     ]);
     return Scaffold(bottomNavigationBar: const SafeArea(top: false, child: Padding(padding: EdgeInsets.fromLTRB(16, 4, 20, 12), child: Text('v$_appVersion', textAlign: TextAlign.right, style: TextStyle(color: _muted, fontSize: 14)))), body: SafeArea(child: LayoutBuilder(builder: (context, size) {
