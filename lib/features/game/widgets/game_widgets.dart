@@ -133,23 +133,39 @@ class SudokuBoard extends StatelessWidget {
             final r = i ~/ 9, c = i % 9, v = game.board[r][c];
             final sr = game.selectedRow, sc = game.selectedCol;
             final selected = r == sr && c == sc;
-            final same = sr != null && sc != null && v != 0 && v == game.board[sr][sc];
+            final selectedValue = sr != null && sc != null ? game.board[sr][sc] : 0;
+            final same = v != 0 && v == selectedValue;
             final related = sr != null && sc != null && (r == sr || c == sc || (r ~/ 3 == sr ~/ 3 && c ~/ 3 == sc ~/ 3));
             return _cellTap(context, 'cell $r,$c', () => game.selectCell(r, c), ColoredBox(
                 color: game.conflicts(r,c) ? const Color(0xFFFFDCE5) : selected ? const Color(0xFFA9CBF5) : same ? const Color(0xFFCEDFF6) : related ? const Color(0xFFEAF0F8) : Colors.white,
                 child: v != 0 ? Center(child: Text('$v', style: TextStyle(
                   fontSize: cell * .58,
+                  height: 1.0,
+                  leadingDistribution: TextLeadingDistribution.even,
                   color: game.isWrong(r,c) ? const Color(0xFFD32F2F) : game.isFixed(r,c) ? const Color(0xFF29384E) : blue,
                   fontWeight: FontWeight.w400,
-                ))) : Column(children: List.generate(3, (a) => Expanded(
-                  child: Row(children: List.generate(3, (b) {
-                    final n = a * 3 + b + 1;
-                    return Expanded(child: Center(child: Text(
-                      game.notes[r][c].contains(n) ? '$n' : '',
-                      style: TextStyle(fontSize: cell * .21, color: Colors.blueGrey),
-                    )));
-                  })),
-                ))),
+                ))) : Padding(
+                  padding: EdgeInsets.all(cell * .05),
+                  child: Column(children: List.generate(3, (a) => Expanded(
+                    child: Row(children: List.generate(3, (b) {
+                      final n = a * 3 + b + 1;
+                      final highlighted = n == selectedValue && game.notes[r][c].contains(n);
+                      return Expanded(child: Center(child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          game.notes[r][c].contains(n) ? '$n' : '',
+                          style: TextStyle(
+                            fontSize: cell * .26,
+                            height: 1.0,
+                            leadingDistribution: TextLeadingDistribution.even,
+                            color: highlighted ? blue : Colors.blueGrey,
+                            fontWeight: highlighted ? FontWeight.w700 : FontWeight.w400,
+                          ),
+                        ),
+                      )));
+                    })),
+                  ))),
+                ),
               ),
             );
           },
