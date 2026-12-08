@@ -168,6 +168,10 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
       debugPrint('Sudoku save failed: $e');
     });
   }
+  Future<void> flushPendingWrites() async {
+    persist();
+    await _writes;
+  }
   void resume() { if (!hasSavedGame || _isPaused) return; _clock.start(); _timer?.cancel(); _timer = Timer.periodic(const Duration(seconds:1), _tick); }
   void pause() { _clock.stop(); _timer?.cancel(); persist(); _timeChanges.value = seconds; notifyListeners(); }
   bool isWrong(int r,int c) => board[r][c] != 0 && board[r][c] != puzzle!.solution[r][c];

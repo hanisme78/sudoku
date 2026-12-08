@@ -24,6 +24,9 @@ self.addEventListener('install', event => {
     await cache.addAll(FILES.map(path => new Request(new URL(path, self.registration.scope), {cache: 'reload'})));
   })());
 });
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SUDOKU_ACTIVATE') event.waitUntil(self.skipWaiting());
+});
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     for (const key of await caches.keys()) {

@@ -1,3 +1,4 @@
+import '../../core/pwa_update_stub.dart' if (dart.library.js_interop) '../../core/pwa_update_web.dart';
 import '../../core/app_version.dart';
 import '../../core/app_colors.dart';
 import 'package:material_ui/material_ui.dart';
@@ -73,7 +74,7 @@ class HomeScreen extends ConsumerWidget {
         ),
       ],
     ]);
-    return Scaffold(bottomNavigationBar: const SafeArea(top: false, child: Padding(padding: EdgeInsets.fromLTRB(16, 4, 20, 12), child: Text('v$appVersion', textAlign: TextAlign.right, style: TextStyle(color: _muted, fontSize: 14)))), body: SafeArea(child: LayoutBuilder(builder: (context, size) {
+    return Scaffold(bottomNavigationBar: _UpdateFooter(ready: game.loaded, save: game.flushPendingWrites), body: SafeArea(child: LayoutBuilder(builder: (context, size) {
       final wide = size.maxWidth >= 800;
       return Center(child: SingleChildScrollView(padding: EdgeInsets.all(wide ? 40 : 20), child: ConstrainedBox(constraints: BoxConstraints(maxWidth: wide ? 1000 : 460), child: wide ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: hero), const SizedBox(width: 40), Expanded(child: controls)]) : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [hero, const SizedBox(height: 28), controls]))));
     })));
@@ -95,4 +96,70 @@ class _DifficultyTile extends StatelessWidget {
       const Icon(Icons.chevron_right_rounded, color: _muted),
     ]))));
   }
+}
+
+class _UpdateFooter extends StatefulWidget {
+  const _UpdateFooter({required this.ready, required this.save});
+  final bool ready;
+  final Future<void> Function() save;
+  @override
+  State<_UpdateFooter> createState() => _UpdateFooterState();
+}
+
+class _UpdateFooterState extends State<_UpdateFooter> {
+  bool _busy = false;
+  bool _checked = false;
+  @override
+  void initState() {
+    super.initState();
+    _schedule();
+  }
+  @override
+  void didUpdateWidget(covariant _UpdateFooter oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _schedule();
+  }
+  void _schedule() {
+    if (!widget.ready || _checked) return;
+    _checked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _check(false);
+    });
+  }
+  Future<void> _check(bool manual) async {
+    if (_busy || !widget.ready) return;
+    setState(() => _busy = true);
+    try {
+      final status = await checkPwaUpdate();
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (status == 'available') {
+        final accept = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+          title: const Text('새로운 버전이 있습니다'),
+          content: const Text('최신 버전으로 업데이트하시겠습니까? 게임 및 통계 데이터는 유지됩니다.'),
+          actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('나중에')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('업데이트'))],
+        ));
+        if (accept == true && mounted) {
+          await widget.save();
+          final ok = await applyPwaUpdate();
+          if (mounted && !ok) _notice('업데이트를 적용하지 못했습니다. 다시 시도해 주세요.');
+        }
+      } else if (manual) {
+        _notice(status == 'current' ? '현재 최신 버전입니다.' : status == 'unsupported' ? '배포된 웹 앱에서 업데이트를 확인할 수 있습니다.' : '업데이트 확인에 실패했습니다. 인터넷 연결을 확인해 주세요.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+  void _notice(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+  @override
+  Widget build(BuildContext context) => SafeArea(top: false, child: Padding(
+    padding: const EdgeInsets.fromLTRB(16, 4, 20, 12),
+    child: Align(alignment: Alignment.centerRight, heightFactor: 1, child: TextButton(
+      onPressed: _busy || !widget.ready ? null : () => _check(true),
+      child: Text(_busy ? '업데이트 확인 중…' : 'v$appVersion', style: const TextStyle(color: _muted, fontSize: 14)),
+    )),
+  ));
 }
