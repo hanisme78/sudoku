@@ -23,14 +23,20 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     final rows = widget.results.where((r) => _filter == null || r['difficulty'] == _filter!.name).toList();
     final groups = widget.totals.entries
         .where((e) => _filter == null || e.key == _filter!.name)
-        .map((e) => e.value).where((t) => (t['count'] ?? 0) > 0).toList();
+        .map((e) => e.value).toList();
     int sum(String key) => groups.fold<int>(0, (a, t) => a + (t[key] ?? 0));
     final count = sum('count');
-    final best = groups.isEmpty ? 0 : groups.map((t) => t['best']!).reduce((a,b) => a < b ? a : b);
+    final completedGroups = groups.where((t) => (t['count'] ?? 0) > 0);
+    final best = count == 0 ? 0 : completedGroups.map((t) => t['best']!).reduce((a,b) => a < b ? a : b);
+    final failed = sum('failed');
+    final attempts = count + failed;
     final totalCount = widget.totals.values.fold<int>(0, (a,t) => a + (t['count'] ?? 0));
     int difficultyCount(SudokuDifficulty d) => widget.totals[d.name]?['count'] ?? 0;
     final metrics = <(String,String)>[
+      ('전체 도전', '$attempts회'),
       ('완료 게임', '$count회'),
+      ('실패 게임', '$failed회'),
+      ('성공률', attempts == 0 ? '-' : '${(100 * count / attempts).toStringAsFixed(1)}%'),
       ('평균 시간', count == 0 ? '-' : _time((sum('seconds') / count).round())),
       ('최고 기록', count == 0 ? '-' : _time(best)),
       ('실수 없는 게임', "${sum('perfect')}회"),

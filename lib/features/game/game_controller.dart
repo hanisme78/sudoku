@@ -45,9 +45,12 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
   int _offset = 0;
   bool _isPaused = false;
   bool get isPaused => _isPaused;
+  static const mistakeLimit = 3;
+  bool get isFailed => isReady && !isCompleted && mistakes >= mistakeLimit;
+  int get remainingChances => (mistakeLimit - mistakes).clamp(0, mistakeLimit).toInt();
 
   void pauseGame() {
-    if (!isReady || isCompleted || _isPaused) return;
+    if (!isReady || isCompleted || isFailed || _isPaused) return;
     _isPaused = true;
     pause();
   }
@@ -84,6 +87,16 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
     if (result['mistakes'] == 0) {
       t['perfect'] = t['perfect']! + 1;
     }
+  }
+  void _recordFailure() {
+    final t = _totals.putIfAbsent(difficulty.name, () => {
+      'count': 0, 'seconds': 0, 'best': 0, 'perfect': 0,
+      'mistakes': 0, 'hints': 0,
+    });
+    t['failed'] = (t['failed'] ?? 0) + 1;
+    final snapshot = _statisticsSnapshot();
+    _writes = _writes.then((_) => _saveStatistics(snapshot))
+        .catchError((Object e) { debugPrint('Sudoku history save failed: $e'); });
   }
   void _trimResults() {
     if (_results.length > _recentLimit) {
@@ -172,7 +185,7 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
     persist();
     await _writes;
   }
-  void resume() { if (!hasSavedGame || _isPaused) return; _clock.start(); _timer?.cancel(); _timer = Timer.periodic(const Duration(seconds:1), _tick); }
+  void resume() { if (!hasSavedGame || isFailed || _isPaused) return; _clock.start(); _timer?.cancel(); _timer = Timer.periodic(const Duration(seconds:1), _tick); }
   void pause() { _clock.stop(); _timer?.cancel(); persist(); _timeChanges.value = seconds; notifyListeners(); }
   bool isWrong(int r,int c) => board[r][c] != 0 && board[r][c] != puzzle!.solution[r][c];
   int? _wrongRow, _wrongCol;
@@ -188,7 +201,7 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
   Timer? _timer;
   final _history = <({int index, int value, int noteMask, List<int> removedPeers, int placedNumber})>[];
   bool get isReady => puzzle != null;
-  bool get canUndo => _history.isNotEmpty && !isCompleted;
+  bool get canUndo => _history.isNotEmpty && !isCompleted && !isFailed;
   bool get isCompleted {
     final solution = puzzle?.solution;
     if (solution == null) return false;
@@ -217,9 +230,17 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
   int remaining(int n) => n >= 1 && n <= 9 ? remainingCounts()[n] : 9;
   void startNewGame({SudokuDifficulty? newDifficulty}) {
     if (_isPaused) return;
-    _recorded = false;
     difficulty = newDifficulty ?? difficulty;
     puzzle = _engine.generate(difficulty: difficulty);
+    _resetAttempt();
+  }
+  void retryGame() {
+    if (!isFailed) return;
+    _resetAttempt();
+  }
+  void _resetAttempt() {
+    _recorded = false;
+    _isPaused = false;
     board = puzzle!.puzzle.map((r) => List<int>.from(r)).toList();
     notes = List.generate(9, (_) => List.generate(9, (_) => <int>{}));
     selectedRow = selectedCol = null;
@@ -230,9 +251,9 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
     _timer?.cancel(); _timer = Timer.periodic(const Duration(seconds: 1), _tick);
     persist(); notifyListeners();
   }
-  void selectCell(int r, int c) { if (_isPaused) return; selectedRow = r; selectedCol = c; persist(); notifyListeners(); }
+  void selectCell(int r, int c) { if (_isPaused || isFailed) return; selectedRow = r; selectedCol = c; persist(); notifyListeners(); }
   bool isFixed(int r, int c) => puzzle!.puzzle[r][c] != 0;
-  void toggleNoteMode() { if (_isPaused) return; noteMode = !noteMode; persist(); notifyListeners(); }
+  void toggleNoteMode() { if (_isPaused || isFailed) return; noteMode = !noteMode; persist(); notifyListeners(); }
   void _save(int r, int c, {int placedNumber = 0}) {
     var mask = 0;
     for (final n in notes[r][c]) {
@@ -286,7 +307,7 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
   void enterNumber(int n) {
-    if (_isPaused || !isReady || isCompleted || selectedRow == null || selectedCol == null || n < 0 || n > 9) return;
+    if (_isPaused || !isReady || isCompleted || isFailed || selectedRow == null || selectedCol == null || n < 0 || n > 9) return;
     final r = selectedRow!, c = selectedCol!;
     if (isFixed(r,c)) return;
     _clearConflict();
@@ -294,10 +315,16 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
     else if (noteMode) { if (board[r][c] != 0) { notifyListeners(); return; } _save(r, c); if (!notes[r][c].add(n)) notes[r][c].remove(n); }
     else if (n != puzzle!.solution[r][c]) { if (board[r][c] == n) { notifyListeners(); return; } _save(r, c); mistakes++; _wrongRow = r; _wrongCol = c; board[r][c] = n; notes[r][c].clear(); }
     else { if (board[r][c] == n) { notifyListeners(); return; } _save(r, c, placedNumber: n); _place(r,c,n); }
+    if (isFailed) {
+      _clock.stop();
+      _timer?.cancel();
+      _timeChanges.value = seconds;
+      _recordFailure();
+    }
     persist(); notifyListeners();
   }
   SudokuHint? requestHint() {
-    if (_isPaused || !isReady || isCompleted) return null;
+    if (_isPaused || !isReady || isCompleted || isFailed) return null;
     for (var r = 0; r < 9; r++) {
       for (var c = 0; c < 9; c++) {
         if (isWrong(r,c)) {
@@ -314,7 +341,7 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
     return hint;
   }
   void applyHint(SudokuHint hint) {
-    if (_isPaused || !isReady || isCompleted || hint.focus.isEmpty) return;
+    if (_isPaused || !isReady || isCompleted || isFailed || hint.focus.isEmpty) return;
     final i = hint.focus.first;
     final r = i ~/ 9, c = i % 9;
     final n = hint.answer;

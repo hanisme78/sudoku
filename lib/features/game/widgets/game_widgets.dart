@@ -99,10 +99,10 @@ class GameStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      for (final item in [('난이도', game.difficulty.title), ('실수', '${game.mistakes}'), ('힌트', '${game.hintsUsed}')])
+      for (final item in [('난이도', game.difficulty.title), ('남은 기회', '${game.remainingChances}/${GameController.mistakeLimit}'), ('힌트', '${game.hintsUsed}')])
         Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(item.$1, style: const TextStyle(color: Colors.blueGrey)),
-          Text(item.$2, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+          Text(item.$2, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: item.$1 == '남은 기회' && game.remainingChances <= 1 ? const Color(0xFFDC2626) : null)),
         ])),
       Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [
         const Text('시간', style: TextStyle(color: Colors.blueGrey)),
@@ -257,7 +257,7 @@ class GameActions extends StatelessWidget {
       _action(Icons.undo, '실행 취소', game.canUndo ? game.undo : null, custom: true),
       _action(Icons.backspace_outlined, '지우기', () => game.enterNumber(0), custom: true, eraser: true),
       _action(Icons.edit_outlined, '메모', game.toggleNoteMode, active: game.noteMode, showState: true),
-      _action(Icons.lightbulb_outline, '힌트', game.isCompleted ? null : () => showSudokuHint(context, game)),
+      _action(Icons.lightbulb_outline, '힌트', game.isCompleted || game.isFailed ? null : () => showSudokuHint(context, game)),
     ],
   );
 

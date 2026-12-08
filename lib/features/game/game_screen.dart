@@ -16,6 +16,53 @@ class GameScreen extends ConsumerStatefulWidget {
 
 class _GameScreenState extends ConsumerState<GameScreen> {
   bool _completionScheduled = false;
+  bool _failureScheduled = false;
+
+  Future<void> _showFailure(GameController game) async {
+    if (!mounted || !game.isFailed) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    final retry = await showDialog<bool>(
+      context: context, barrierDismissible: false,
+      builder: (ctx) => PopScope(canPop: false, child: Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380),
+          child: SingleChildScrollView(padding: const EdgeInsets.all(28),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(padding: const EdgeInsets.all(20),
+                decoration: const BoxDecoration(color: Color(0xFFF1F5F9), shape: BoxShape.circle),
+                child: const Icon(Icons.sentiment_dissatisfied_rounded, size: 44, color: Color(0xFF64748B))),
+              const SizedBox(height: 20),
+              const Text('게임 실패', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Color(0xFF172B49))),
+              const SizedBox(height: 8),
+              const Text('아쉽네요! 다시 한번 도전해 보세요.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF64748B), fontSize: 16)),
+              const SizedBox(height: 24),
+              Container(padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(16)),
+                child: Column(children: [
+                  _resultRow('난이도', game.difficulty.title),
+                  const SizedBox(height: 12),
+                  _resultRow('소요 시간', game.elapsed),
+                  const SizedBox(height: 12),
+                  _resultRow('남은 기회', '0/3'),
+                ])),
+              const SizedBox(height: 24),
+              Row(children: [
+                Expanded(child: OutlinedButton(onPressed: () => Navigator.of(ctx).pop(true),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 50)), child: const Text('다시 하기'))),
+                const SizedBox(width: 8),
+                Expanded(child: FilledButton(onPressed: () => Navigator.of(ctx).pop(false),
+                  style: FilledButton.styleFrom(backgroundColor: appBlue, minimumSize: const Size(0, 50)), child: const Text('새 게임 하기'))),
+              ]),
+            ]),
+          ),
+        ),
+      )),
+    );
+    if (!mounted || !game.isFailed || retry == null) return;
+    if (retry) { game.retryGame(); } else { game.startNewGame(); }
+  }
 
   Future<void> _showCompletion(GameController game) async {
     if (!mounted || !game.isCompleted) return;
@@ -81,6 +128,14 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   @override
   Widget build(BuildContext context) {
     final game = ref.watch(gameControllerProvider);
+    if (game.isFailed && !_failureScheduled) {
+      _failureScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showFailure(game);
+      });
+    } else if (!game.isFailed) {
+      _failureScheduled = false;
+    }
     if (game.isCompleted && !_completionScheduled) {
       _completionScheduled = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -104,7 +159,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
         icon: const Icon(Icons.pause_rounded),
         color: const Color(0xFF506A8A),
-        onPressed: !game.isReady || game.isPaused || game.isCompleted
+        onPressed: !game.isReady || game.isPaused || game.isCompleted || game.isFailed
             ? null : () => showPauseDialog(context, game),
       ),
       const Padding(
@@ -112,7 +167,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         child: Center(child: SizedBox(width: 1, height: 24,
           child: ColoredBox(color: Color(0xFFCBD5E1)))),
       ),
-      IconButton(tooltip: '새로고침', iconSize: 28, constraints: const BoxConstraints(minWidth: 56, minHeight: 56), icon: const Icon(Icons.refresh), onPressed: !game.isReady || game.isPaused || game.isCompleted ? null : () async {
+      IconButton(tooltip: '새로고침', iconSize: 28, constraints: const BoxConstraints(minWidth: 56, minHeight: 56), icon: const Icon(Icons.refresh), onPressed: !game.isReady || game.isPaused || game.isCompleted || game.isFailed ? null : () async {
       final ok = await confirmNewGame(context, game.difficulty);
       if (context.mounted && ok == true) game.startNewGame();
     })]), body: SafeArea(child: !game.isReady ? const Center(child: CircularProgressIndicator()) : LayoutBuilder(builder: (context, size) => size.maxWidth >= 800 && size.maxWidth > size.maxHeight ? TabletGameLayout(game: game) : MobileGameLayout(game: game))));
