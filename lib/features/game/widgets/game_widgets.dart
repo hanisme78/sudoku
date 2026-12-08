@@ -224,7 +224,7 @@ class _SudokuBoardState extends State<SudokuBoard> {
                             fontSize: cell * .26,
                             height: 1.0,
                             leadingDistribution: TextLeadingDistribution.even,
-                            color: highlighted ? blue : Colors.blueGrey,
+                            color: highlighted ? Colors.black : Colors.blueGrey,
                             fontWeight: highlighted ? FontWeight.w700 : FontWeight.w400,
                           ),
                         ),
