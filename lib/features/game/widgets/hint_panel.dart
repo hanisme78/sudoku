@@ -34,7 +34,7 @@ Future<void> showSudokuHint(BuildContext context, GameController game) async {
               )))),
             ],
             const SizedBox(height: 16),
-            Text(hint == null ? '현재 보드에서 안내할 수 있는 힌트를 찾지 못했습니다.' : hint.steps[stage], textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF64748B), height: 1.6)),
+            Text(hint == null ? '현재 보드에서 새롭게 안내할 수 있는 힌트가 없습니다.' : hint.steps[stage], textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF64748B), height: 1.6)),
             const SizedBox(height: 26),
             Row(children: [
               Expanded(child: stage == 0

@@ -29,6 +29,7 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
   int? selectedRow, selectedCol;
   bool noteMode = false;
   int mistakes = 0, hintsUsed = 0;
+  final _shownHints = <String>{};
   final _clock = Stopwatch();
   final _timeChanges = ValueNotifier<int>(0);
   ValueListenable<int> get timeChanges => _timeChanges;
@@ -140,6 +141,9 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
         board = grid(m['board']);
         notes = (m['notes'] as List).map((r) => (r as List).map((v) => Set<int>.from(v as List)).toList()).toList();
         mistakes = m['mistakes'] as int; hintsUsed = m['hints'] as int;
+        _shownHints.clear();
+        final shown = m['shownHints'];
+        if (shown is List) _shownHints.addAll(shown.whereType<String>());
         _offset = m['seconds'] as int;
         selectedRow = m['row'] as int?; selectedCol = m['col'] as int?;
         noteMode = m['noteMode'] as bool;
@@ -150,7 +154,7 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
   int get seconds => _offset + _clock.elapsed.inSeconds;
   void persist() {
     if (!isReady || _prefs == null) return;
-    final value = isCompleted ? null : jsonEncode({'difficulty':difficulty.name,'puzzle':puzzle!.puzzle,'solution':puzzle!.solution,'board':board,'notes':notes.map((r)=>r.map((v)=>v.toList()).toList()).toList(),'mistakes':mistakes,'hints':hintsUsed,'seconds':seconds,'row':selectedRow,'col':selectedCol,'noteMode':noteMode});
+    final value = isCompleted ? null : jsonEncode({'difficulty':difficulty.name,'puzzle':puzzle!.puzzle,'solution':puzzle!.solution,'board':board,'notes':notes.map((r)=>r.map((v)=>v.toList()).toList()).toList(),'mistakes':mistakes,'hints':hintsUsed,'shownHints':_shownHints.toList(),'seconds':seconds,'row':selectedRow,'col':selectedCol,'noteMode':noteMode});
     _lastCheckpoint = seconds;
     final prefs = _prefs!;
     _writes = _writes.then((_) async {
@@ -216,7 +220,7 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
     notes = List.generate(9, (_) => List.generate(9, (_) => <int>{}));
     selectedRow = selectedCol = null;
     _clearConflict();
-    noteMode = false; mistakes = hintsUsed = 0; _history.clear();
+    noteMode = false; mistakes = hintsUsed = 0; _history.clear(); _shownHints.clear();
     _offset = 0; _clock..reset()..start();
     _timeChanges.value = seconds;
     _timer?.cancel(); _timer = Timer.periodic(const Duration(seconds: 1), _tick);
@@ -297,8 +301,12 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
         }
       }
     }
-    final hint = SudokuHintEngine().find(board);
-    if (hint != null) { hintsUsed++; persist(); notifyListeners(); }
+    final hint = const SudokuHintEngine().find(board, excluded: _shownHints);
+    if (hint != null) {
+      final identity = hint.identity;
+      if (identity != null) _shownHints.add(identity);
+      hintsUsed++; persist(); notifyListeners();
+    }
     return hint;
   }
   void applyHint(SudokuHint hint) {
