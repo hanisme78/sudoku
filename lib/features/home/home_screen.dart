@@ -66,7 +66,7 @@ class HomeScreen extends ConsumerWidget {
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => StatisticsScreen(results: game.results, totals: game.totals),
+            builder: (_) => StatisticsScreen(game: game),
           )),
           icon: const Icon(Icons.bar_chart_rounded),
           label: const Text('기록 및 통계'),

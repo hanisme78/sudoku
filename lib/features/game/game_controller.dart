@@ -114,6 +114,20 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
   String _statisticsSnapshot() => jsonEncode({
     'totals': _totals, 'recent': _results,
   });
+  Future<void> resetStatistics() async {
+    if (_prefs == null) throw StateError('Statistics storage unavailable');
+    // Serialize the reset after all previously queued saves.
+    final reset = _writes.then((_) async {
+      await _saveStatistics(jsonEncode({'totals': {}, 'recent': []}));
+      _totals.clear();
+      _results.clear();
+      notifyListeners();
+    });
+    _writes = reset.catchError((Object e) {
+      debugPrint('Sudoku statistics reset failed: $e');
+    });
+    await reset;
+  }
   bool _recorded = false;
   bool loaded = false;
   SharedPreferences? _prefs;
