@@ -346,7 +346,9 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
         }
       }
     }
-    final hint = const SudokuHintEngine().find(board, excluded: _shownHints);
+    final hint = const SudokuHintEngine().find(board, excluded: _shownHints, notes: notes,
+        selected: selectedRow == null || selectedCol == null
+            ? null : selectedRow! * 9 + selectedCol!);
     if (hint != null) {
       final identity = hint.identity;
       if (identity != null) _shownHints.add(identity);
@@ -359,6 +361,18 @@ class GameController extends ChangeNotifier with WidgetsBindingObserver {
     final i = hint.focus.first;
     final r = i ~/ 9, c = i % 9;
     final n = hint.answer;
+    if (hint.removeNotes.isNotEmpty) {
+      if (isFixed(r,c) || board[r][c] != 0) return;
+      final invalid = hint.removeNotes.where((n) =>
+          notes[r][c].contains(n) && List.generate(81, (j) => j).any((j) =>
+              j != i && SudokuHintEngine.peers(i,j) && board[j~/9][j%9] == n)).toSet();
+      if (invalid.isEmpty) return;
+      _save(r,c);
+      notes[r][c].removeAll(invalid);
+      selectedRow = r; selectedCol = c;
+      persist(); notifyListeners();
+      return;
+    }
     if (n == null) { selectCell(r, c); return; }
     if (isFixed(r,c) || board[r][c] != 0 || puzzle!.solution[r][c] != n) return;
     _save(r, c, placedNumber: n);
